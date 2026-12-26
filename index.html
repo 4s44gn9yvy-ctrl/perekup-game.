@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#111820"><title>PROJECT: DRIVE — Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#eef4f7;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none}#game{display:block;width:100vw;height:100dvh}#hud{position:fixed;inset:env(safe-area-inset-top) 0 auto 0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;pointer-events:none}.panel{background:#101a22d9;border:1px solid #ffffff20;border-radius:14px;padding:9px 12px;box-shadow:0 5px 20px #0005}.brand{font-weight:900;letter-spacing:1.5px;font-size:13px}.sub{font-size:10px;color:#a8bac4;letter-spacing:1px}.stats{display:flex;gap:8px}.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.stat small{color:#9db0bb;font-size:9px;text-transform:uppercase;letter-spacing:1px}.hint{position:fixed;left:50%;top:75px;transform:translateX(-50%);font-size:11px;color:#d4e1e7;background:#101a22b8;border-radius:20px;padding:7px 12px;pointer-events:none;white-space:nowrap}.controls{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}.cluster{display:flex;gap:10px;align-items:end;pointer-events:auto}.btn{width:64px;height:64px;border-radius:20px;border:1px solid #ffffff30;background:#172630eF;color:white;font-size:22px;font-weight:800;box-shadow:0 6px 18px #0006;touch-action:none;user-select:none;-webkit-user-select:none}.btn:active,.btn.down{background:#e1a33b;color:#17212a;transform:scale(.96)}.pedal{width:72px;height:82px;border-radius:18px;font-size:12px;letter-spacing:.5px}.gas{background:#1e694d}.brake{background:#733b3b}.smallbtn{width:42px;height:42px;border-radius:13px;font-size:15px}.topright{display:flex;gap:7px;pointer-events:auto}.toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#101a22e8;padding:9px 14px;border-radius:12px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}@media(min-width:700px){.controls{max-width:650px;left:50%;right:auto;width:100%;transform:translateX(-50%)}.btn{width:72px;height:72px}.pedal{height:88px}}
+</style></head><body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="panel"><div class="brand">PROJECT: DRIVE</div><div class="sub">MOBILE PROTOTYPE · BUILD 0.1</div></div><div class="stats"><div class="panel stat"><small>Скорость</small><b><span id="speed">0</span> <small>км/ч</small></b></div><div class="panel stat"><small>Баланс</small><b>₽ 25 000</b></div></div></div>
+<div class="hint">СВОБОДНАЯ ПОЕЗДКА · ГОРОДСКОЙ РАЙОН</div>
+<div class="topright" style="position:fixed;right:14px;top:84px"><button class="btn smallbtn" id="zoomOut">−</button><button class="btn smallbtn" id="zoomIn">+</button><button class="btn smallbtn" id="reset">↺</button></div>
+<div class="controls"><div class="cluster"><button class="btn" data-control="left">◀</button><button class="btn" data-control="right">▶</button></div><div class="cluster"><button class="btn pedal brake" data-control="brake">ТОРМОЗ</button><button class="btn pedal gas" data-control="gas">ГАЗ</button></div></div>
+<div class="toast" id="toast">Камера сброшена</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W=0,H=0,dpr=1,zoom=1;
+const car={x:0,y:0,a:-Math.PI/2,v:0};const keys={left:false,right:false,gas:false,brake:false};
+const road=5, tile=52;let last=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function iso(x,y){return {x:(x-y)*.866*tile*zoom,y:(x+y)*.5*tile*zoom}}
+function poly(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}}
+function worldRect(x,y,w,h,color){let p=[iso(x,y),iso(x+w,y),iso(x+w,y+h),iso(x,y+h)];poly(p,color,'#ffffff0b')}
+function drawWorld(){// city blocks and road grid
+for(let x=-14;x<15;x++)for(let y=-14;y<15;y++){
+let sx=x*tile,sy=y*tile;let isRoad=(x%road===0||y%road===0);
+if(isRoad){worldRect(x,y,1,1,((x+y)%2===0)?'#303b40':'#333e43');
+if(x%road===0&&y%road!==0){let p=iso(x+.5,y+.5);ctx.fillStyle='#b9b9a044';ctx.fillRect(p.x-1,p.y-1,2,2)}
+}else{worldRect(x,y,1,1,((x+y)%3===0)?'#42584c':'#3e5148');
+if((x*7+y*11)%13===0){let p=iso(x+.5,y+.5);ctx.fillStyle='#254b38';ctx.beginPath();ctx.arc(p.x,p.y-5*zoom,9*zoom,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6a523b';ctx.fillRect(p.x-2,p.y-3,4,9)}
+else if((x*3+y*5)%17===0){let p=iso(x+.5,y+.5);ctx.fillStyle='#69777a';ctx.fillRect(p.x-8*zoom,p.y-12*zoom,16*zoom,17*zoom);ctx.fillStyle='#87969a';ctx.fillRect(p.x-8*zoom,p.y-12*zoom,16*zoom,4*zoom)}
+}
+}
+// lane markings
+for(let k=-12;k<=12;k++){for(let j=-12;j<=12;j+=2){if(k%road===0){let p=iso(k+.5,j+.5);ctx.fillStyle='#d9d4b866';ctx.fillRect(p.x-1.2*zoom,p.y-1*zoom,2.4*zoom,5*zoom)}if(j%road===0){let p=iso(j+.5,k+.5);ctx.fillStyle='#d9d4b866';ctx.fillRect(p.x-1.2*zoom,p.y-1*zoom,2.4*zoom,5*zoom)}}}
+}
+function drawCar(){let p=iso(car.x,car.y),angle=car.a;ctx.save();ctx.translate(p.x,p.y-5*zoom);ctx.rotate(angle+Math.PI/4);ctx.scale(zoom,zoom);
+// shadow
+ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(0,5,22,12,0,0,Math.PI*2);ctx.fill();
+// wheels
+ctx.fillStyle='#111820';[[-14,-10],[14,-10],[-14,10],[14,10]].forEach(([x,y])=>{ctx.fillRect(x-4,y-5,8,11)});
+// body
+poly([{x:-20,y:-11},{x:-13,y:-17},{x:12,y:-17},{x:21,y:-9},{x:21,y:10},{x:13,y:16},{x:-15,y:14},{x:-21,y:7}],'#c5cbd0','#edf2f3');
+poly([{x:-10,y:-12},{x:-5,y:-15},{x:9,y:-14},{x:14,y:-8},{x:-12,y:-7}],'#425c6b');poly([{x:-12,y:-5},{x:14,y:-5},{x:14,y:8},{x:-12,y:8}],'#344b59');
+ctx.fillStyle='#f7e6a2';ctx.fillRect(16,-7,4,5);ctx.fillRect(16,5,4,5);ctx.fillStyle='#b64a40';ctx.fillRect(-20,-7,3,5);ctx.fillRect(-20,5,3,5);ctx.restore()}
+function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;
+if(keys.gas)car.v=Math.min(car.v+34*dt,34);else if(keys.brake)car.v=Math.max(car.v-65*dt,-5);else car.v*=Math.pow(.985,dt*60);
+let steer=(keys.left?1:0)-(keys.right?1:0);if(Math.abs(car.v)>.3)car.a+=steer*dt*(.9+Math.abs(car.v)*.045)*Math.sign(car.v);
+car.x+=Math.cos(car.a)*car.v*dt*.045;car.y+=Math.sin(car.a)*car.v*dt*.045;
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#25352f';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(W/2,H/2+15);ctx.translate(-iso(car.x,car.y).x,-iso(car.x,car.y).y);drawWorld();drawCar();ctx.restore();
+document.getElementById('speed').textContent=Math.round(Math.abs(car.v)*4.2);requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function bind(btn,key){const down=e=>{e.preventDefault();keys[key]=true;btn.classList.add('down');btn.setPointerCapture?.(e.pointerId)};const up=e=>{e.preventDefault();keys[key]=false;btn.classList.remove('down')};btn.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,up))}
+document.querySelectorAll('[data-control]').forEach(b=>bind(b,b.dataset.control));
+document.getElementById('zoomIn').onclick=()=>zoom=Math.min(1.6,zoom+.12);document.getElementById('zoomOut').onclick=()=>zoom=Math.max(.65,zoom-.12);
+document.getElementById('reset').onclick=()=>{car.x=0;car.y=0;car.a=-Math.PI/2;car.v=0;zoom=1;let el=document.getElementById('toast');el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1000)};
+addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;if(e.key==='ArrowDown'||e.key==='s')keys.brake=true;if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true});addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='w')keys.gas=false;if(e.key==='ArrowDown'||e.key==='s')keys.brake=false;if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false});
+})();
+</script></body></html>
